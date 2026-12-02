@@ -1,0 +1,573 @@
+\documentclass[11pt]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,microtype}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
+\graphicspath{{../figures/}}
+\newtheorem{proposition}{Proposition}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\Mcr}{M_{\mathrm{cr}}}
+\newcommand{\rcr}{r_{\mathrm{cr}}}
+
+\title{Quantum-corrected black holes:\\ geometry, orbits, light and evaporation\\[4pt]
+\large A computational project in differential geometry and asymptotically safe gravity}
+\author{Christopher Baldwin}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We model a small primordial black hole in empty space using a regular, quantum-corrected
+spacetime obtained from the running Newton coupling of asymptotically safe gravity.
+A metric-agnostic finite-difference engine computes Christoffel symbols, the Riemann tensor and
+curvature invariants for an arbitrary metric. It agrees with closed-form results for the model,
+for Schwarzschild and for Kerr to between $10^{-5}$ and $10^{-8}$ in relative error. With it we study nine behaviours:
+horizon structure and the extremal mass $\Mcr=1.2832\,m_{\mathrm{P}}$; resolution of the central
+singularity into a de~Sitter core; tidal forces; the geometry of spatial slices; precessing
+timelike orbits and the ISCO; light bending, the photon sphere and the shadow; Hawking
+thermodynamics with a heat-capacity sign change; evaporation that ends in a cold remnant
+approached as $M-\Mcr\propto t^{-1}$; and the size of the corrections, which is a few per cent
+at the Planck scale and $10^{-77}$ to $10^{-115}$ for a solar-mass hole.
+All results come with independent numerical cross-checks. A closing note
+connects the same mathematics to quantitative finance.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{The physical case}
+%=====================================================================
+Primordial black holes (PBHs) may have formed in the early universe with masses far below
+stellar scale. Hawking radiation makes them hotter as they shrink, so in classical general
+relativity (GR) a PBH ends with a burst of radiation and a naked curvature singularity in its past.
+Both endpoints are dominated by Planck-scale physics, where GR is not trusted.
+
+\paragraph{Case studied.} A non-rotating, uncharged black hole of a few Planck masses
+($m_{\mathrm P}=2.18\times10^{-5}$\,g) floats in empty, asymptotically flat space. We ask how
+a quantum-gravity correction changes (i) its causal structure, (ii) the motion of test particles
+and light around it, (iii) the forces felt by an infalling probe, and (iv) its thermodynamic
+fate. Units are Planck units throughout: $G_0=\hbar=c=k_B=1$.
+
+%=====================================================================
+\section{The model: a running Newton coupling}
+%=====================================================================
+In the asymptotic-safety programme the gravitational coupling runs with the
+renormalization-group scale $k$ and approaches a non-Gaussian fixed point in the UV. Bonanno
+and Reuter~\cite{BR2000} identified $k$ with an inverse proper distance and obtained the
+position-dependent coupling
+\begin{equation}
+G(r)=\frac{G_0\,r^3}{r^3+\tilde\omega\,G_0\,(r+\gamma G_0 M)},\qquad
+\tilde\omega=\frac{118}{15\pi}\approx 2.5040,\quad \gamma=\tfrac92,
+\label{eq:BR}
+\end{equation}
+which they inserted into Schwarzschild: $f(r)=1-2G(r)M/r$.
+
+\paragraph{Main model.} To keep every geometric and thermodynamic quantity in closed form we
+use the \emph{Hayward-type closure} of~\eqref{eq:BR}, in which the cutoff term is a constant
+Planck volume $\omega\equiv\tilde\omega\,\ell_{\mathrm P}^3$:
+\begin{equation}
+\boxed{\;\dd s^2=-f(r)\,\dd t^2+\frac{\dd r^2}{f(r)}+r^2\dd\Omega^2,\qquad
+f(r)=1-\frac{2Mr^2}{r^3+\omega}=1-\frac{2m(r)}{r},\quad m(r)=\frac{Mr^3}{r^3+\omega}.\;}
+\label{eq:metric}
+\end{equation}
+This is the regular metric of Hayward~\cite{Hayward2006} with $2M\ell^2=\omega$. It keeps
+the qualitative features of the full solution (a de~Sitter core, two horizons, an extremal
+mass, a cold remnant). Setting $\omega=0$ recovers Schwarzschild. The two asymptotic regimes are
+\begin{align}
+r\to\infty:&\quad f=1-\frac{2M}{r}+\frac{2M\omega}{r^4}+O(r^{-7}),\label{eq:farfield}\\
+r\to0:&\quad f=1-\frac{\Lambda_{\mathrm{eff}}}{3}r^2+O(r^5),\qquad \Lambda_{\mathrm{eff}}=\frac{6M}{\omega}.\label{eq:core}
+\end{align}
+The full metric~\eqref{eq:BR} has a larger far-field correction,
+$f\simeq1-2M/r+2\tilde\omega M/r^3+2\tilde\omega\gamma M^2/r^4$, so it is used in
+Section~\ref{sec:scaling} when we estimate observable sizes. The class \texttt{BRFull} in the code
+implements it.
+
+The derivatives needed below are, with $D=r^3+\omega$,
+\begin{equation}
+f'=\frac{2Mr(r^3-2\omega)}{D^2},\qquad
+f''=\frac{2M\big[(4r^3-2\omega)D-6r^2(r^4-2\omega r)\big]}{D^3}.
+\end{equation}
+
+%=====================================================================
+\section{Differential geometry}
+%=====================================================================
+\subsection{Connection and curvature of a static spherically symmetric metric}
+For any metric of the form~\eqref{eq:metric} with coordinates $(t,r,\theta,\varphi)$, the
+Levi-Civita connection
+$\Gamma^a{}_{bc}=\tfrac12 g^{ad}(\partial_b g_{dc}+\partial_c g_{db}-\partial_d g_{bc})$ has the
+non-zero components
+\begin{gather*}
+\Gamma^t{}_{tr}=\frac{f'}{2f},\quad \Gamma^r{}_{tt}=\frac{ff'}{2},\quad
+\Gamma^r{}_{rr}=-\frac{f'}{2f},\quad \Gamma^r{}_{\theta\theta}=-rf,\quad
+\Gamma^r{}_{\varphi\varphi}=-rf\sin^2\theta,\\
+\Gamma^\theta{}_{r\theta}=\Gamma^\varphi{}_{r\varphi}=\frac1r,\quad
+\Gamma^\theta{}_{\varphi\varphi}=-\sin\theta\cos\theta,\quad
+\Gamma^\varphi{}_{\theta\varphi}=\cot\theta.
+\end{gather*}
+With the convention
+$R^a{}_{bcd}=\partial_c\Gamma^a{}_{db}-\partial_d\Gamma^a{}_{cb}
++\Gamma^a{}_{ce}\Gamma^e{}_{db}-\Gamma^a{}_{de}\Gamma^e{}_{cb}$ and the static orthonormal
+frame $e_{\hat t}=f^{-1/2}\partial_t$, $e_{\hat r}=f^{1/2}\partial_r$,
+$e_{\hat\theta}=r^{-1}\partial_\theta$, $e_{\hat\varphi}=(r\sin\theta)^{-1}\partial_\varphi$,
+the independent Riemann components are
+\begin{equation}
+R_{\hat t\hat r\hat t\hat r}=\frac{f''}{2},\quad
+R_{\hat t\hat\theta\hat t\hat\theta}=R_{\hat t\hat\varphi\hat t\hat\varphi}=\frac{f'}{2r},\quad
+R_{\hat r\hat\theta\hat r\hat\theta}=R_{\hat r\hat\varphi\hat r\hat\varphi}=-\frac{f'}{2r},\quad
+R_{\hat\theta\hat\varphi\hat\theta\hat\varphi}=\frac{1-f}{r^2}.
+\label{eq:riemann}
+\end{equation}
+Contracting gives the Ricci scalar and the Kretschmann invariant $K=R_{abcd}R^{abcd}$:
+\begin{equation}
+R=-f''-\frac{4f'}{r}+\frac{2(1-f)}{r^2},\qquad
+K=f''^2+\frac{4f'^2}{r^2}+\frac{4(1-f)^2}{r^4}.
+\label{eq:invariants}
+\end{equation}
+For Schwarzschild, $f''=-4M/r^3$ and~\eqref{eq:invariants} gives $R=0$ and $K=48M^2/r^6$.
+
+\subsection{A metric-agnostic numerical engine}
+\texttt{geometry.py} takes any function $x\mapsto g_{\mu\nu}(x)$ and computes
+$\partial_c g_{ab}$ by central differences ($h=10^{-5}$). From these it forms $\Gamma^a{}_{bc}$,
+then $\partial_c\Gamma^a{}_{bd}$ by a second central difference ($h=10^{-4}$), and finally
+$R^a{}_{bcd}$, $R_{bd}=R^a{}_{bad}$, $R=g^{bd}R_{bd}$ and $K$, all with \texttt{numpy.einsum}.
+It also returns the geodesic vector field
+\begin{equation}
+\frac{\dd x^a}{\dd\tau}=u^a,\qquad \frac{\dd u^a}{\dd\tau}=-\Gamma^a{}_{bc}u^bu^c,
+\label{eq:geodesic}
+\end{equation}
+so any spacetime can be integrated without deriving its equations of motion by hand. The truncation
+error is $O(h^2)$ in each derivative, and the round-off error is about $\epsilon_{\mathrm{mach}}/(h_1h_2)\approx10^{-7}$.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{llccc}
+\toprule
+Metric & Point $(r,\theta)$ & $\max|\Gamma_{\mathrm{num}}-\Gamma_{\mathrm{exact}}|$ & $\max|R_{ab}|$ & rel.\ error in $K$\\
+\midrule
+Model, $M=2$ & $(0.6,\,1.0)$ inside core & $2.0\times10^{-9}$ & -- & $3.2\times10^{-8}$\\
+Model, $M=2$ & $(3.0,\,1.0)$ between horizons & $1.0\times10^{-10}$ & -- & $6.2\times10^{-8}$\\
+Model, $M=2$ & $(9.0,\,0.7)$ & $1.9\times10^{-10}$ & -- & $1.1\times10^{-6}$\\
+Model, $M=5$ & $(25,\,1.2)$ & $3.5\times10^{-10}$ & -- & $4.5\times10^{-5}$\\
+Schwarzschild, $M=2$ & $(9.0,\,1.0)$ & -- & $1.5\times10^{-7}$ & $4.8\times10^{-7}$\\
+Kerr, $M=1,\ a=0.9$ & $(4.0,\,0.8)$ & -- & $6.9\times10^{-7}$ & $3.6\times10^{-7}$\\
+Kerr, $M=1,\ a=0.9$ & $(7.0,\,1.3)$ & -- & $1.0\times10^{-7}$ & $9.9\times10^{-7}$\\
+\bottomrule
+\end{tabular}
+\caption{Validation of the finite-difference engine. Schwarzschild and Kerr must be Ricci-flat.
+Kerr is non-diagonal ($g_{t\varphi}\ne0$) and is checked against
+$K=48M^2(r^6-15r^4a^2c^2+15r^2a^4c^4-a^6c^6)/\Sigma^6$ with $c=\cos\theta$ and
+$\Sigma=r^2+a^2c^2$. The larger relative error at $r=25$ comes from the small size of $K$
+there ($4.9\times10^{-6}$); the absolute error is about $2\times10^{-10}$.}
+\label{tab:validation}
+\end{table}
+
+%=====================================================================
+\section{Horizon structure}
+%=====================================================================
+Horizons are zeros of $f$, i.e.\ positive roots of the cubic
+\begin{equation}
+p(r)=r^3-2Mr^2+\omega=0.
+\end{equation}
+\begin{proposition}[Extremal mass]
+$p$ has two positive roots $r_-<r_+$ if $M>\Mcr$, one double root if $M=\Mcr$, and none if
+$M<\Mcr$, where
+\begin{equation}
+\Mcr=\Big(\frac{27\omega}{32}\Big)^{1/3}=1.2832,\qquad \rcr=\frac43\Mcr=(2\omega)^{1/3}=1.7109.
+\end{equation}
+\end{proposition}
+\begin{proof}
+$p(0)=\omega>0$ and $p\to+\infty$, while $p'(r)=r(3r-4M)$ has its only positive critical point
+at $r=4M/3$, a minimum. Two positive roots exist exactly when
+$p(4M/3)=\omega-\tfrac{32}{27}M^3<0$. Equality gives $\Mcr$ and the double root.
+\end{proof}
+Since $p(r)<0$ only on $(r_-,r_+)$, $t$ is timelike in the core $r<r_-$. The singularity is
+replaced by a regular region behind an inner Cauchy horizon. Figure~\ref{fig:horizons} shows
+$f$ for masses on both sides of $\Mcr$ and the two horizon branches meeting at the extremal point.
+For $M\gg\Mcr$, $r_+=2M-\omega/(4M^2)+O(M^{-5})$.
+
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig1_horizons.png}
+\caption{(a) Lapse $f(r)$: below $\Mcr$ there is no horizon (a horizonless, regular compact
+object), at $\Mcr$ there is a degenerate horizon, and above it there are two horizons. (b) The
+horizon radii as functions of mass merge at $(\Mcr,\rcr)$.}
+\label{fig:horizons}
+\end{figure}
+
+%=====================================================================
+\section{Curvature, the core and effective matter}
+%=====================================================================
+\subsection{Singularity resolution}
+Substituting~\eqref{eq:core} into~\eqref{eq:invariants}: as $r\to0$, $f''\to-4M/\omega$,
+$f'/r\to-4M/\omega$ and $(1-f)/r^2\to2M/\omega$, so
+\begin{equation}
+K\to\frac{16M^2+64M^2+16M^2}{\omega^2}=\frac{96M^2}{\omega^2}=\frac{8}{3}\Lambda_{\mathrm{eff}}^2,
+\qquad R\to\frac{24M}{\omega}=4\Lambda_{\mathrm{eff}},
+\end{equation}
+which are exactly the invariants of de~Sitter space with cosmological constant
+$\Lambda_{\mathrm{eff}}=6M/\omega$. For $M=5$, $K(0)=382.8$ and $\Lambda_{\mathrm{eff}}=11.98$
+(Figure~\ref{fig:curv}a). Curvature saturates at Planckian values instead of diverging.
+At large $r$, $K$ joins the Schwarzschild $48M^2/r^6$ curve well before the horizon.
+
+\subsection{Effective stress--energy and energy conditions}
+Read as a solution of Einstein's equations $G_{ab}=8\pi T_{ab}$, the metric has an anisotropic fluid source
+with $T^a{}_b=\mathrm{diag}(-\rho,p_r,p_t,p_t)$:
+\begin{equation}
+\rho=\frac{m'(r)}{4\pi r^2}=\frac{3M\omega}{4\pi(r^3+\omega)^2},\qquad p_r=-\rho,\qquad
+p_t=-\rho-\frac r2\rho'.
+\end{equation}
+The relation $p_t$ comes from $\nabla_aT^{ab}=0$. Total mass is finite: $4\pi\int_0^\infty\rho r^2\dd r=M$.
+Because $\rho'<0$, the null energy condition $\rho+p_t=-\tfrac r2\rho'\ge0$ holds everywhere.
+The strong energy condition requires $\rho+p_r+2p_t=2p_t\ge0$, and this fails in the core.
+For $M=5$ it is violated for $r<1.082$ (Figure~\ref{fig:curv}b). This is consistent with the
+singularity theorems. The Hawking--Penrose theorem assumes the SEC, which fails here. Penrose's
+theorem needs only the NEC, but it also assumes global hyperbolicity, which the Cauchy horizon
+$r_-$ breaks.
+
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig2_curvature.png}
+\caption{(a) Kretschmann scalar for $M=5$: Schwarzschild diverges as $r^{-6}$, while the
+quantum-corrected value levels off at $96M^2/\omega^2$. (b) Effective density and pressures; the
+shaded region violates the strong energy condition.}
+\label{fig:curv}
+\end{figure}
+
+%=====================================================================
+\section{Tidal forces on an infalling probe}
+%=====================================================================
+For two nearby free-falling particles with separation $\xi^{\hat\imath}$, the geodesic deviation
+equation in the orthonormal frame of a radially moving observer reads
+$\ddot\xi^{\hat\imath}=-R^{\hat\imath}{}_{\hat t\hat\jmath\hat t}\,\xi^{\hat\jmath}$. For metrics with
+$g_{tt}g_{rr}=-1$, the relevant components are unchanged by radial boosts, so~\eqref{eq:riemann} gives
+\begin{equation}
+\ddot\xi^{\hat r}=-\frac{f''}{2}\,\xi^{\hat r},\qquad
+\ddot\xi^{\hat\perp}=-\frac{f'}{2r}\,\xi^{\hat\perp}.
+\end{equation}
+For Schwarzschild these are the stretching $+2M/r^3$ and squeezing $-M/r^3$ that cause
+``spaghettification''. In the model (Figure~\ref{fig:tidal}) there are three regimes:
+\begin{itemize}
+\item outside $r\approx2.6$ the forces have the Schwarzschild signs, and they converge to the
+Schwarzschild values near $r_+$;
+\item for $0.7\lesssim r\lesssim2.6$ the radial force changes sign and becomes \emph{compressive}, and
+for $r\lesssim1.7$ the transverse force changes sign and becomes \emph{stretching};
+\item in the core, both forces approach the same finite stretching value
+$\Lambda_{\mathrm{eff}}/3=2M/\omega\approx3.99$ for $M=5$, which is the isotropic expansion of de~Sitter space.
+\end{itemize}
+A probe therefore crosses a finite band of strong tides, not an infinite one.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.66\textwidth]{fig3_tidal.png}
+\caption{Signed tidal accelerations per unit separation (positive values stretch) for $M=5$.
+The vertical line marks $r_+$. The axis is symmetric-logarithmic.}
+\label{fig:tidal}
+\end{figure}
+
+%=====================================================================
+\section{Geometry of space: the embedding diagram}
+%=====================================================================
+The induced metric on the equatorial plane of a $t=\text{const}$ slice is
+$\dd\sigma^2=\dd r^2/f+r^2\dd\varphi^2$. Outside $r_+$ it is isometric to a surface of revolution
+$z(r)$ in Euclidean $\mathbb R^3$ when $\dd r^2/f=\dd r^2+\dd z^2$, i.e.
+\begin{equation}
+z(r)=\int_{r_+}^r\sqrt{\frac1{f(s)}-1}\;\dd s .
+\end{equation}
+The integrand diverges like $(s-r_+)^{-1/2}$. The substitution $s=r_++u^2$ removes this:
+$\dd z/\dd u=2u\sqrt{1/f-1}\to2/\sqrt{f'(r_+)}$ as $u\to0$. Figure~\ref{fig:embed} compares the
+quantum-corrected surface with Flamm's paraboloid ($z=\sqrt{8M(r-2M)}$). Its throat sits at the
+smaller radius $r_+$.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.95\textwidth]{fig4_embedding.png}
+\caption{Embedding of the spatial slice for $M=2$. (a) Profile curves. (b) The quantum-corrected
+surface of revolution.}
+\label{fig:embed}
+\end{figure}
+
+%=====================================================================
+\section{Timelike geodesics: orbits around the hole}
+%=====================================================================
+\subsection{Constants of motion and effective potential}
+The Killing vectors $\partial_t$ and $\partial_\varphi$ give conserved quantities $E=f\dot t$ and $L=r^2\dot\varphi$
+(dots denote $\dd/\dd\tau$). On the equator, the normalisation $g(u,u)=-1$ becomes
+\begin{equation}
+\dot r^2=E^2-V(r),\qquad V(r)=f(r)\Big(1+\frac{L^2}{r^2}\Big).
+\end{equation}
+Circular orbits satisfy $V=E^2$ and $V'=0$, which give
+\begin{equation}
+L^2(r)=\frac{r^3f'}{2f-rf'},\qquad E^2(r)=\frac{2f^2}{2f-rf'}.
+\end{equation}
+The innermost stable circular orbit (ISCO) is the minimum of $L^2(r)$. For $M=1.5$ we find
+$r_{\mathrm{ISCO}}=8.631$ in the model, against $9.000=6M$ for Schwarzschild, a 4.1\,\% inward shift.
+
+\subsection{Exact periapsis precession}
+For a bound orbit with turning points $r_1<r_2$, matching $V(r_1)=V(r_2)$ fixes
+\[
+L^2=\frac{f(r_2)-f(r_1)}{f(r_1)/r_1^2-f(r_2)/r_2^2},\qquad E^2=f(r_1)\Big(1+\frac{L^2}{r_1^2}\Big).
+\]
+The angle swept per radial period is $\Delta\varphi+2\pi=2\int_{r_1}^{r_2}\frac{L/r^2}{\sqrt{E^2-V}}\dd r$.
+The integrand has inverse-square-root singularities at both endpoints. They can be removed exactly.
+Multiplying out,
+\begin{equation}
+E^2-V=\frac{P(r)}{r^2(r^3+\omega)},\quad
+P(r)=(E^2-1)r^5+2Mr^4-L^2r^3+(E^2\omega-\omega+2ML^2)r^2-\omega L^2,
+\end{equation}
+and $P=(r-r_1)(r_2-r)\,q(r)$ with a cubic $q$ (obtained by polynomial division). Put
+$r=\tfrac{r_1+r_2}2-\tfrac{r_2-r_1}2\cos\chi$. Then $(r-r_1)(r_2-r)=\big(\tfrac{r_2-r_1}2\big)^2\sin^2\chi$
+and $\dd r=\tfrac{r_2-r_1}{2}\sin\chi\,\dd\chi$, so
+\begin{equation}
+\boxed{\;\Delta\varphi=2\int_0^\pi\frac{L}{r(\chi)}\sqrt{\frac{r(\chi)^3+\omega}{q(r(\chi))}}\;\dd\chi-2\pi\;}
+\end{equation}
+The integrand is smooth, and Gauss--Kronrod quadrature converges to machine precision.
+The weak-field limit is the classical $6\pi M/p$, where $p=2r_1r_2/(r_1+r_2)$.
+
+\subsection{Results}
+We integrate~\eqref{eq:geodesic} with the \emph{generic} engine (no hand-derived equations),
+using an 8th-order Dormand--Prince scheme (DOP853, $\mathrm{rtol}=10^{-11}$), for $M=1.5$ and
+$r\in[10,24]$. We read off the precession from successive periapsis events.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{lcccccc}
+\toprule
+& $E$ & $L$ & $\Delta\varphi$ (ODE) & $\Delta\varphi$ (quadrature) & $\max|\delta E/E|$ & $\max|g(u,u)+1|$\\
+\midrule
+Model & 0.960864 & 5.63500 & 4.0984194 & 4.0984194 & $2.4\times10^{-10}$ & $3.1\times10^{-10}$\\
+Schwarzschild & 0.960991 & 5.65058 & 4.2704082 & 4.2704082 & $3.2\times10^{-10}$ & $3.9\times10^{-10}$\\
+\bottomrule
+\end{tabular}
+\caption{Orbit with turning points $r_1=10$, $r_2=24$ around $M=1.5$. The two independent methods
+agree to $10^{-8}$ rad over four orbits. The weak-field formula would give 2.00 rad, so this orbit
+is deep in the strong field.}
+\end{table}
+
+The quantum correction \emph{reduces} the precession by 4.0\,\%. Figure~\ref{fig:orbits}c shows that
+the fractional difference grows rapidly toward the separatrix, where the precession of both
+metrics diverges (zoom-whirl behaviour).
+
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig5_orbits.png}
+\caption{(a) Four radial periods of the orbit in both metrics, from identical turning points.
+(b) Drift of the conserved quantities under the generic integrator. (c) Exact precession as a
+function of semi-latus rectum at eccentricity $0.3$; the green curve (right axis) shows the
+fractional quantum correction.}
+\label{fig:orbits}
+\end{figure}
+
+%=====================================================================
+\section{Null geodesics: light bending and the shadow}
+%=====================================================================
+For light, $\dot r^2=E^2-fL^2/r^2$, so a ray with impact parameter $b=L/E$ has a turning point
+where $b^{-2}=f/r^2$. Unstable circular photon orbits (the photon sphere) sit at the maximum of
+$f/r^2$:
+\begin{equation}
+2f(r_{\mathrm{ph}})=r_{\mathrm{ph}}f'(r_{\mathrm{ph}}),\qquad b_c=\frac{r_{\mathrm{ph}}}{\sqrt{f(r_{\mathrm{ph}})}} .
+\end{equation}
+Rays with $b<b_c$ are captured. A distant observer therefore sees a dark disc, the shadow, of radius $b_c$.
+
+\begin{proposition}[Shadow shrinkage]
+To first order in $\omega$, $\delta b_c/b_c=-\omega/(27M^3)$ for the model and
+$-5\tilde\omega/(18M^2)$ for the full Bonanno--Reuter metric.
+\end{proposition}
+\begin{proof}
+$b_c^2=\min_r r^2/f$. By the envelope theorem, a perturbation $f\to f+\delta f$ changes the
+minimum by the explicit variation at the unperturbed minimiser $r=3M$, where $f=1/3$:
+$\delta(b_c^2)=-r^2\delta f/f^2=-81M^2\,\delta f(3M)$. For the model,
+$\delta f=2M\omega/r^4=2\omega/(81M^3)$, which gives $\delta(b_c^2)=-2\omega/M$. Dividing by
+$2b_c^2=54M^2$ gives the result. For~\eqref{eq:BR},
+$\delta f(3M)=2\tilde\omega/(27M^2)+2\tilde\omega\gamma/(81M^2)=5\tilde\omega/(27M^2)$, which gives
+$\delta(b_c^2)=-15\tilde\omega$ and $\delta b_c/b_c=-5\tilde\omega/(18M^2)$.
+\end{proof}
+Numerically, at $M=10$ the model's exact shadow is $9.277\times10^{-5}$ smaller than Schwarzschild's,
+and the formula gives $9.274\times10^{-5}$. For the full metric at $M=500$, the exact value is
+$2.78229\times10^{-6}$ and the formula gives $2.78226\times10^{-6}$.
+
+Figure~\ref{fig:light} shows rays traced with the closed-form connection for $M=1.5$, where the
+differences are large: $r_+=2.641$ (against 3), $r_{\mathrm{ph}}=4.213$ (against 4.5), and
+$b_c=7.555$ (against 7.794), a 3.1\,\% smaller shadow.
+
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig6_light.png}
+\caption{(a,b) Parallel light rays from the left for $M=1.5$; the dashed circle is the photon sphere,
+the dotted line is $y=b_c$, and two rays just above $b_c$ wind around the hole before escaping.
+(c) Shadow radius relative to Schwarzschild, against the first-order formula.}
+\label{fig:light}
+\end{figure}
+
+%=====================================================================
+\section{Thermodynamics}
+%=====================================================================
+The Hawking temperature is $T=\kappa/2\pi=f'(r_+)/4\pi$. It is cleanest to parametrise by $r_+$.
+From $f(r_+)=0$,
+\begin{equation}
+M(r_+)=\frac{r_+}{2}+\frac{\omega}{2r_+^2},\qquad
+T(r_+)=\frac{r_+^3-2\omega}{4\pi r_+(r_+^3+\omega)} .
+\end{equation}
+$T$ vanishes at $r_+^3=2\omega$, which is exactly the extremal horizon $\rcr$. The entropy follows
+from the first law $\dd M=T\,\dd S$:
+\begin{equation}
+\frac{\dd S}{\dd r_+}=\frac{M'(r_+)}{T}=\frac{r_+^3-2\omega}{2r_+^3}\cdot\frac{4\pi r_+(r_+^3+\omega)}{r_+^3-2\omega}
+=2\pi\Big(r_++\frac{\omega}{r_+^2}\Big)
+\;\Rightarrow\;
+S=\pi r_+^2-\frac{2\pi\omega}{r_+},
+\end{equation}
+which is the area law $A/4$ plus an inverse-radius correction. We chose the integration constant so
+that $S\to A/4$ at large mass. The heat capacity $C=\dd M/\dd T$ is negative for large holes
+(Schwarzschild: $C=-8\pi M^2$). It diverges at the temperature maximum
+$T_{\max}=0.01978$, reached at $M=1.616$ ($r_+=2.942$), and is \emph{positive} between $\Mcr$ and
+that mass (Figure~\ref{fig:thermo}). Small holes are thermodynamically stable.
+
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig7_thermo.png}
+\caption{(a) Temperature: instead of $1/8\pi M$ blowing up, $T$ peaks and falls to zero at $\Mcr$.
+(b) Heat capacity changes sign at $T_{\max}$. (c) Entropy from the first law.}
+\label{fig:thermo}
+\end{figure}
+
+%=====================================================================
+\section{Evaporation history: from explosion to cold remnant}
+%=====================================================================
+We model the mass loss as black-body emission from the horizon (Stefan--Boltzmann constant
+$\sigma=\pi^2/60$ for photons, no greybody factors):
+\begin{equation}
+\frac{\dd M}{\dd t}=-\sigma\,4\pi r_+^2\,T^4 .
+\end{equation}
+For Schwarzschild this integrates to $M(t)=(M_0^3-3\alpha t)^{1/3}$ with $\alpha=\sigma/256\pi^3$. A
+hole with $M_0=5$ vanishes at $t_{\mathrm{evap}}=2.01\times10^6$ Planck times
+($\approx1.1\times10^{-37}$\,s), with $T\to\infty$. For the model we integrate in $r_+$, using
+$\dot r_+=\dot M/M'(r_+)$, with LSODA on a logarithmic time grid up to $t=10^{16}$.
+
+\begin{proposition}[Late-time approach to the remnant]
+Let $\delta=r_+-\rcr$. Near extremality, $T\simeq\delta/(2\pi\rcr^2)$ and $M'(r_+)\simeq3\delta/(2\rcr)$, so
+\begin{equation}
+\dot\delta=-k\,\delta^3,\quad k=\frac{\sigma}{6\pi^3\rcr^5}
+\qquad\Longrightarrow\qquad
+M(t)-\Mcr\simeq\frac{9\pi^3\rcr^4}{4\sigma\,t}\propto t^{-1}.
+\end{equation}
+The remnant is reached only asymptotically: the hole never disappears.
+\end{proposition}
+The numerical fit gives slope $-1.0004$, and at $t=10^{16}$ the computed $M-\Mcr=3.6349\times10^{-13}$,
+against $3.6339\times10^{-13}$ from the formula (Figure~\ref{fig:evap}).
+
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig8_evaporation.png}
+\caption{(a) $M(t)$ from $M_0=5$: Schwarzschild ends in finite time; the model cools onto
+$\Mcr$. (b) The approach $M-\Mcr\propto t^{-1}$.}
+\label{fig:evap}
+\end{figure}
+
+%=====================================================================
+\section{How large are the corrections for real objects?}\label{sec:scaling}
+%=====================================================================
+All deviations scale as inverse powers of $M$ in Planck units (Figure~\ref{fig:scaling}).
+
+\begin{table}[h]\centering\small
+\begin{tabular}{lccc}
+\toprule
+Object & $M/m_{\mathrm P}$ & $|\delta b_c|/b_c$, model ($\omega/27M^3$) & full BR ($5\tilde\omega/18M^2$)\\
+\midrule
+PBH evaporating today ($5\times10^{14}$\,g) & $2.3\times10^{19}$ & $8\times10^{-60}$ & $1\times10^{-39}$\\
+Sun & $9.1\times10^{37}$ & $1\times10^{-115}$ & $8\times10^{-77}$\\
+Sgr A$^*$ & $3.9\times10^{44}$ & $2\times10^{-135}$ & $5\times10^{-90}$\\
+M87$^*$ & $5.9\times10^{47}$ & $4\times10^{-145}$ & $2\times10^{-96}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+Event-horizon-scale imaging measures shadow sizes to roughly ten per cent. These corrections are
+unobservable for astrophysical holes. They matter only at the end of a PBH's life, which is the
+case modelled here.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.72\textwidth]{fig9_scaling.png}
+\caption{Fractional corrections against mass. The Hayward-type closure falls as $M^{-3}$ and the full
+running coupling as $M^{-2}$.}
+\label{fig:scaling}
+\end{figure}
+
+%=====================================================================
+\section{Limitations}
+%=====================================================================
+\begin{itemize}
+\item The metric is a renormalization-group \emph{improvement} of a classical solution, not a
+solution of the quantum effective field equations. The cutoff identification $k(r)$ is a modelling
+choice, and the Hayward-type closure is a further simplification of it.
+\item Inner (Cauchy) horizons of regular black holes are generically unstable to mass inflation. We
+treat the background as fixed.
+\item The evaporation law ignores greybody factors, particle species beyond photons, and backreaction
+beyond adiabatic quasi-stationarity. The $t^{-1}$ approach depends only on $T$ vanishing linearly
+at extremality, so it survives these changes, but the prefactor does not.
+\item Test-particle motion ignores self-force and radiation reaction.
+\end{itemize}
+
+%=====================================================================
+\section{Note: the same mathematics in quantitative finance}
+%=====================================================================
+None of the physics carries over, but much of the machinery does.
+\begin{itemize}
+\item \textbf{Stochastic volatility as geometry.} A two-factor diffusion
+$\dd X=\sigma(X,Y)\dd W_1,\ \dd Y=\ldots$ defines a Riemannian metric from the inverse of its
+diffusion matrix. In SABR this metric is the hyperbolic plane. Hagan et~al.'s implied-volatility
+formula~\cite{SABR} can be derived from a heat-kernel expansion on that manifold, whose leading term is
+set by the geodesic distance (Varadhan: $\lim_{t\to0}t\log p_t=-d^2/2$)~\cite{HL}. The engine
+here computes Christoffel symbols and geodesics for \emph{any} metric. It can therefore produce
+short-maturity smiles for vol models without known closed forms, by shooting geodesics between
+spot and strike.
+\item \textbf{Information geometry and regime distance.} With the Fisher--Rao metric, the family of
+Gaussian return distributions $(\mu,\sigma)$ is a hyperbolic half-plane,
+$\dd s^2=(\dd\mu^2+2\,\dd\sigma^2)/\sigma^2$~\cite{Amari}. The geodesic distance between two
+fitted regimes is a parametrisation-invariant measure of how far the market has moved. It can be
+used to trigger recalibration or to stress-test risk models.
+\item \textbf{Geometric samplers for calibration.} Riemannian-manifold Hamiltonian Monte
+Carlo~\cite{RMHMC} integrates geodesic-like flows on a parameter manifold. As in the orbit
+integration above, conserved quantities (the Hamiltonian, the norm) are the built-in diagnostic of
+integrator error.
+\item \textbf{Curvature as a fragility signal.} Discrete (Ollivier--Ricci) curvature of
+asset-correlation networks has been proposed as an indicator of market fragility and
+systemic risk~\cite{Sandhu}. In the black hole, curvature measures how quickly
+nearby geodesics converge or diverge (Section~6). In a correlation network, it measures how
+strongly shocks propagate.
+\item \textbf{Asymptotics with an absorbing boundary.} Evaporation is a stiff ODE run over 14
+decades of time. Its late-time behaviour is a power law fixed by how the drift vanishes at a
+boundary point. The same method (linearise the rate near the degenerate point and integrate the
+resulting $\dot\delta=-k\delta^n$) gives time-to-barrier asymptotics in mean-reverting or
+default models.
+\end{itemize}
+
+%=====================================================================
+\appendix
+\section{Code}
+%=====================================================================
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+File & Content\\
+\midrule
+\texttt{geometry.py} & metric-agnostic Christoffel, Riemann, Ricci, Kretschmann, geodesic RHS\\
+\texttt{spacetime.py} & model and full Bonanno--Reuter metrics, closed-form geometry, orbits, thermodynamics\\
+\texttt{run\_all.py} & validation, all nine studies, figures, \texttt{results.json}\\
+\bottomrule
+\end{tabular}
+\end{center}
+Libraries: \textbf{NumPy} (tensors via \texttt{einsum}, roots, polynomial division),
+\textbf{SciPy} (\texttt{solve\_ivp} with DOP853 and LSODA and event detection; \texttt{quad};
+\texttt{brentq}; \texttt{minimize\_scalar}; \texttt{cumulative\_trapezoid}), and
+\textbf{Matplotlib} (2D and 3D figures). The full pipeline runs in about 5\,s on one CPU core.
+
+\begin{thebibliography}{9}
+\bibitem{BR2000} A.~Bonanno and M.~Reuter, ``Renormalization group improved black hole spacetimes,''
+\emph{Phys.\ Rev.\ D} \textbf{62}, 043008 (2000).
+\bibitem{Hayward2006} S.~A.~Hayward, ``Formation and evaporation of nonsingular black holes,''
+\emph{Phys.\ Rev.\ Lett.} \textbf{96}, 031103 (2006).
+\bibitem{Hawking} S.~W.~Hawking, ``Particle creation by black holes,'' \emph{Commun.\ Math.\ Phys.}
+\textbf{43}, 199 (1975).
+\bibitem{MTW} C.~W.~Misner, K.~S.~Thorne and J.~A.~Wheeler, \emph{Gravitation}, Freeman (1973).
+\bibitem{SABR} P.~S.~Hagan, D.~Kumar, A.~S.~Lesniewski and D.~E.~Woodward, ``Managing smile risk,''
+\emph{Wilmott Magazine} (2002).
+\bibitem{HL} P.~Henry-Labord\`ere, \emph{Analysis, Geometry, and Modeling in Finance}, Chapman \& Hall/CRC (2008).
+\bibitem{Amari} S.~Amari, \emph{Information Geometry and Its Applications}, Springer (2016).
+\bibitem{RMHMC} M.~Girolami and B.~Calderhead, ``Riemann manifold Langevin and Hamiltonian Monte
+Carlo methods,'' \emph{J.\ R.\ Stat.\ Soc.\ B} \textbf{73}, 123 (2011).
+\bibitem{Sandhu} R.~S.~Sandhu, T.~T.~Georgiou and A.~R.~Tannenbaum, ``Ricci curvature: an economic
+indicator for market fragility and systemic risk,'' \emph{Sci.\ Adv.} \textbf{2}, e1501495 (2016).
+\end{thebibliography}
+\end{document}
